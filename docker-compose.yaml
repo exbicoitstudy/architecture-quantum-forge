@@ -1,0 +1,37 @@
+services:
+  rag_api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: rag_api
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    ports:
+      - "8000:8000"
+
+  rasa_bot:
+    image: rasa/rasa:3.6.20-full
+    container_name: rasa_bot
+    working_dir: /app
+    volumes:
+      - ./rasa_bot:/app
+    command: >
+      run --enable-api --cors "*"
+      --port 5005
+    ports:
+      - "5005:5005"
+    depends_on:
+      - rag_api
+
+  rasa_actions:
+    build:
+      context: ./rasa_bot
+      dockerfile: Dockerfile
+    container_name: rasa_actions
+    environment:
+      - RAG_URL=http://rag_api:8000/ask
+    ports:
+      - "5055:5055"
+    depends_on:
+      - rag_api
+    command: ["start", "--actions", "actions.actions", "--port", "5055", "--debug"]
